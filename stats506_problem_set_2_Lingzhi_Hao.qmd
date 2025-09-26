@@ -1,0 +1,300 @@
+---
+title: "STATS 506 Problem Set 2"
+author: "Lingzhi Hao"
+format:
+  html: 
+    code-fold: true
+    embed-resources: true
+  pdf: default
+---
+
+## **GitHub Repository:** <https://github.com/Lingzhi-Hao/STATS-506-Problem-Set-02>
+
+**Problem 1 - Modified Random Walk**
+
+\(a\)
+
+```{r}
+#' Funtion to implement the random walk in Version 1: using a loop
+#' 
+#' @param n The number of steps (a positive integer)
+#' @return The position after n steps (an integer)
+random_walk1 <- function(n){
+  pos <- 0
+  direction_n <- runif(n)
+  step_n <- runif(n)
+  
+  for (i in seq_len(n)){
+    if (direction_n[i] < 0.5){
+      if(step_n[i] < 0.05){
+        step <- 10
+      }
+      else{
+        step <- 1
+      }
+    }
+    else{
+      if(step_n[i] < 0.2){
+        step <- -3
+      }
+      else{
+        step <- -1
+      }
+    }
+    
+    pos <- pos + step
+  }
+  return(pos)
+}
+
+
+#' Funtion to implement the random walk in Version 2: using built-in R vectorized functions
+#' 
+#' @param n The number of steps (a positive integer)
+#' @return The position after n steps (an integer)
+random_walk2 <- function(n){
+  direction_n <- runif(n)
+  step_n <- runif(n)
+  
+  step <- integer(n)
+  step[direction_n < 0.5] <- 1
+  step[direction_n < 0.5 & step_n < 0.05] <- 10
+  step[direction_n >= 0.5] <- -1
+  step[direction_n >= 0.5 & step_n < 0.2] <- -3
+  return(sum(step))
+}
+
+
+#' Funtion to implement the random walk in Version 3: using one of the "apply" functions
+#' 
+#' @param n The number of steps (a positive integer)
+#' @return The position after n steps (an integer)
+random_walk3 <- function(n){
+  direction_n <- runif(n)
+  step_n <- runif(n)
+  step <- vapply(seq_len(n), function(i){
+    if (direction_n[i] < 0.5){
+      if (step_n[i] < 0.05) 10 else 1
+    } else{
+      if (step_n[i] < 0.2) -3 else -1
+    }
+  }, numeric(1))
+  
+  return(sum(step))
+}
+
+random_walk1(10)
+random_walk2(10)
+random_walk3(10)
+random_walk1(1000)
+random_walk2(1000)
+random_walk3(1000)
+```
+
+\(b\)
+
+```{r}
+set.seed(42); random_walk1(10)
+set.seed(42); random_walk2(10)
+set.seed(42); random_walk3(10)
+set.seed(42); random_walk1(1000)
+set.seed(42); random_walk2(1000)
+set.seed(42); random_walk3(1000)
+```
+
+\(c\)
+
+```{r}
+library(microbenchmark)
+
+# n = 1000
+microbenchmark(
+  loop = random_walk1(1000), 
+  vectorized = random_walk2(1000), 
+  apply = random_walk3(1000))
+```
+
+The unit is microsecond. When n = 1,000, Version 2 using built-in R vectorized functions is the fastest, Version 1 using a loop is slower, and Version 3 using an apply (vapply) function is the slowest. The difference between Version 1 and 2 is not very large, while Version 3 takes about 9 times longer time than Version 2.
+
+```{r}
+# n = 100000
+microbenchmark(
+  loop = random_walk1(100000), 
+  vectorized = random_walk2(100000), 
+  apply = random_walk3(100000))
+```
+
+The unit is millisecond. When n = 100,000, Version 2 using built-in R vectorized functions is the fastest, Version 1 using a loop is slower, and Version 3 using an apply (vapply) function is the slowest. The difference between Version 1 and 2 is not very large, while Version 3 takes about 9-10 times longer time than Version 2. The outcome of n = 1,000 and n = 100,000 are similar, except for that the max time of Version 3 is only about twice that of Version 1 and 2.
+
+\(d\)
+
+```{r}
+#' Function to estimate the probability of that the random walk ends at 0 if the number of steps is n
+#' 
+#' @param n The number of steps (a positive integer)
+#' @return The estimate probability of that the random walk ends at 0 with n steps (a number in [0,1])
+estimate_prob <- function(n, sample_size = 1e5, random_walk = random_walk2){
+  end_0 <- sapply(seq_len(sample_size), function(i) random_walk(n) == 0)
+  return(mean(end_0))
+}
+
+estimate_prob(10)
+estimate_prob(100)
+estimate_prob(1000)
+```
+
+**Problem 2 - Mean of Mixture of Distributions**
+
+```{r}
+#' Function to estimate the average number of cars that pass an intersection per day using Monte Carlo simulation
+#' 
+#' @param n A positive integer, sample size of the simulation
+#' @return Average number of cars passing an intersection per day
+estimate_cars <- function(n){
+  total <- rpois(n, 8) +                               # 12-7:  poisson(1*8) 
+           rnorm(n, mean = 60, sd = sqrt(12)) +        # 8:     norm(60, sqrt(12))
+           rpois(n, 64) +                              # 9-16:  poisson(8*8) 
+           rnorm(n, mean = 60, sd = sqrt(12)) +        # 17:    norm(60, sqrt(12))
+           rpois(n, 72)                                # 18-23: poisson(12*6) 
+  return(mean(total))
+}
+
+estimate_cars(10000)
+```
+
+**Problem 3 - Linear Regression**
+
+\(a\)
+
+```{r}
+youtube <- read.csv('https://raw.githubusercontent.com/rfordatascience/tidytuesday/master/data/2021/2021-03-02/youtube.csv')
+
+youtube1 <- subset(youtube, select = -c(brand, superbowl_ads_dot_com_url, youtube_url, id, kind, etag, published_at, title, description, thumbnail, channel_title))
+
+dim(youtube1)
+```
+
+\(b\)
+
+1.  View counts
+
+    ```{r}
+    summary(youtube1$view_count)
+    ```
+
+    The variable "View counts" falls in category (ii) where it can use a transformation prior to being used as the outcome in a linear regression model.
+
+    ```{r}
+    youtube1$view_count <- log1p(youtube1$view_count)
+
+    summary(youtube1$view_count)
+    ```
+
+2.  Like counts
+
+    ```{r}
+    summary(youtube1$like_count)
+    ```
+
+    The variable "Like counts" falls in category (ii) where it can use a transformation prior to being used as the outcome in a linear regression model.
+
+    ```{r}
+    youtube1$like_count <- log1p(youtube1$like_count)
+
+    summary(youtube1$like_count)
+    ```
+
+3.  Dislike counts
+
+    ```{r}
+    summary(youtube1$dislike_count)
+    ```
+
+    The variable "Dislike counts" falls in category (ii) where it can use a transformation prior to being used as the outcome in a linear regression model.
+
+    ```{r}
+    youtube1$dislike_count <- log1p(youtube1$dislike_count)
+
+    summary(youtube1$dislike_count)
+    ```
+
+4.  Favorite counts
+
+    ```{r}
+    summary(youtube1[["favorite_count"]])
+    ```
+
+    The variable "Favorite counts" falls in category (iii) where it would not be appropriate to use as an outcome in a linear regression model since they are all 0 or "NA".
+
+5.  Comment counts
+
+    ```{r}
+    summary(youtube1$comment_count)
+    ```
+
+    The variable "Comment counts" falls in category (ii) where it can use a transformation prior to being used as the outcome in a linear regression model.
+
+    ```{r}
+    youtube1$comment_count <- log1p(youtube1$comment_count)
+
+    summary(youtube1$comment_count)
+    ```
+
+\(c\)
+
+1.  View counts
+
+    ```{r}
+    model_view <- lm(view_count ~ funny + show_product_quickly + patriotic + celebrity + danger + animals + use_sex + year, data = youtube1)
+
+    summary(model_view)
+    ```
+
+    Since p-value = 0.631 \> 0.05, the model is not statistically significant overall. These seven binary flags and year cannot predict the view counts well.
+
+2.  Like counts
+
+    ```{r}
+    model_like <- lm(like_count ~ funny + show_product_quickly + patriotic + celebrity + danger + animals + use_sex + year, data = youtube1)
+
+    summary(model_like)
+    ```
+
+    Since p-value = 0.0342 \< 0.05, the model is statistically significant overall. "year" is statistically significant (p = 0.0157 \< 0.05, positive direction). The p-value of "danger" (positive direction) is 0.0886 \< 0.1, which is near 0.05 and means "danger" is marginally statistically significant.
+
+3.  Dislike counts
+
+    ```{r}
+    model_dislike <- lm(dislike_count ~ funny + show_product_quickly + patriotic + celebrity + danger + animals + use_sex + year, data = youtube1)
+
+    summary(model_dislike)
+    ```
+
+    Since the overall p-value = 0.004115 \< 0.05, the model is statistically significant overall. "year" shows a significant trend (p=0.000626, positive direction). "patriotic" has p-value = 0.053095 which is very close to 0.05, indicating it's marginally significant.
+
+4.  Comment counts
+
+    ```{r}
+    model_comment <- lm(comment_count ~ funny + show_product_quickly + patriotic + celebrity + danger + animals + use_sex + year, data = youtube1)
+
+    summary(model_comment)
+    ```
+
+    Since the p-value = 0.06748 \> 0.05 but close to 0.05, the model is marginally significant overall. "patriotic" (p = 0.0961, positive direction) and "year" (p = 0.0571, positive direction) are marginally significant.
+
+\(d\)
+
+```{r}
+form <- view_count ~ funny + show_product_quickly + patriotic + celebrity + danger + animals + use_sex + year
+X <- model.matrix(form, data = youtube1)
+y <- na.omit(youtube1$view_count)
+beta <- solve(t(X) %*% X, t(X) %*% y)
+
+beta
+```
+
+The beta is the same as in (c) 1. View counts.
+
+```{r}
+max(abs(beta - coef(model_view)))
+```
